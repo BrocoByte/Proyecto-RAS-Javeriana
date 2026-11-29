@@ -29,6 +29,7 @@ setup(
             'wifi_bridge = cooper_pkg.wifi_bridge:main',
             'stop_client = cooper_pkg.stop_client:main',
             'teleop_keyboard = cooper_pkg.teleop_keyboard:main',
+            'obstacle_avoider = cooper_pkg.obstacle_avoider:main',
         ],
     },
 )
