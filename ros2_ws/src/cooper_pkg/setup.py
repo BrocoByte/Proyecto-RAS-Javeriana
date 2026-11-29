@@ -24,6 +24,10 @@ setup(
     tests_require=['pytest'],
     entry_points={
         'console_scripts': [
+            'wifi_transmitter = cooper_pkg.wifi_transmitter:main',
+            'wifi_receiver = cooper_pkg.wifi_receiver:main',
+            'wifi_bridge = cooper_pkg.wifi_bridge:main',
+            'stop_client = cooper_pkg.stop_client:main',
             'teleop_keyboard = cooper_pkg.teleop_keyboard:main',
         ],
     },
