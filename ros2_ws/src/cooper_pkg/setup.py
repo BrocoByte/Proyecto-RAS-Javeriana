@@ -30,6 +30,7 @@ setup(
             'stop_client = cooper_pkg.stop_client:main',
             'teleop_keyboard = cooper_pkg.teleop_keyboard:main',
             'obstacle_avoider = cooper_pkg.obstacle_avoider:main',
+            'reverse_alarm = cooper_pkg.reverse_alarm:main',
         ],
     },
 )
