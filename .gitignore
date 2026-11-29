@@ -1,10 +1,17 @@
 # PlatformIO
 .pio/
 .vscode/.browse*
+.vscode/c_cpp_properties.json
+.vscode/launch.json
+firmware/include/secrets.h
+
 # ROS 2
 build/
 install/
 log/
+
 # Python
 __pycache__/
 *.pyc
+*.pyo
+*.egg-info/
