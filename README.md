@@ -235,4 +235,4 @@ El código MicroPython está en [`microbit/main.py`](microbit/main.py) con su gu
 
 ## Demo Video
 
-[Ver video de demostración (pendiente de enlace)](https://link-to-video)
+[Ver video de demostración en Google Drive](https://drive.google.com/file/d/1y5-6-sH5QZeeYTjI_VAoNWSd4H6zpMoC/view?usp=sharing)
