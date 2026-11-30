@@ -1,9 +1,10 @@
 import socket
 import time
+
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32, String
-from std_srvs.srv import Trigger
+from std_srvs.srv import SetBool, Trigger
 
 VALID_COMMANDS = {'forward', 'backward', 'left', 'right', 'stop'}
 
@@ -16,13 +17,7 @@ class WifiBridge(Node):
         self.declare_parameter('esp32_ip', '192.168.0.22')
         self.declare_parameter('esp32_port', 8080)
         self.declare_parameter('reconnect_interval_sec', 2.0)
-
-        self.declare_parameter('adaptive_speed', True)
-        self.declare_parameter('max_speed', 180)
-        self.declare_parameter('min_speed', 100)
-        self.declare_parameter('turn_speed', 240)
-        self.declare_parameter('slowdown_start_cm', 60.0)
-        self.declare_parameter('stop_distance_cm', 20.0)
+        self.declare_parameter('base_speed', 165)
 
         self.esp32_ip = self.get_parameter('esp32_ip').value
         self.esp32_port = int(self.get_parameter('esp32_port').value)
@@ -36,8 +31,9 @@ class WifiBridge(Node):
         self._rx_buffer = ''
         self._last_obstacle_flag = False
 
-        self._current_motion = 'stop'
-        self._base_speed = int(self.get_parameter('max_speed').value)
+        self._base_speed = self._clamp_speed(
+            int(self.get_parameter('base_speed').value)
+        )
         self._last_applied_speed = None
 
         self.cmd_sub = self.create_subscription(
@@ -61,6 +57,7 @@ class WifiBridge(Node):
             'robot/stop',
             self.stop_service,
         )
+        self.auto_client = self.create_client(SetBool, 'cooper/autonomous')
 
         self.try_connect()
         self.create_timer(0.02, self.timer_callback)
@@ -76,7 +73,8 @@ class WifiBridge(Node):
         sock.settimeout(1.5)
         try:
             sock.connect((self.esp32_ip, self.esp32_port))
-            sock.settimeout(0.01)
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            sock.setblocking(False)
             self.esp32 = sock
             self.connected = True
             self._rx_buffer = ''
@@ -107,6 +105,9 @@ class WifiBridge(Node):
             return value_str.isdigit()
         return False
 
+    def _clamp_speed(self, speed_value: int) -> int:
+        return max(80, min(255, int(speed_value)))
+
     def send_raw(self, payload: str) -> bool:
         if not self.connected or self.esp32 is None:
             self.try_connect()
@@ -123,40 +124,6 @@ class WifiBridge(Node):
     def send_command(self, command: str) -> bool:
         return self.send_raw(command + '\n')
 
-    def _clamp_speed(self, speed_value: int) -> int:
-        return max(80, min(255, int(speed_value)))
-
-    def _apply_speed(self, target_speed: int):
-        target_speed = self._clamp_speed(target_speed)
-        if target_speed == self._last_applied_speed:
-            return
-        if self.send_command(f'speed:{target_speed}'):
-            self._last_applied_speed = target_speed
-            self.get_logger().info(f'Velocidad PWM ajustada -> {target_speed}')
-
-    def _update_adaptive_speed(self, dist_cm: float):
-        if not bool(self.get_parameter('adaptive_speed').value):
-            return
-        if self._current_motion != 'forward':
-            return
-
-        min_speed = int(self.get_parameter('min_speed').value)
-        max_speed = max(min_speed, self._base_speed)
-        slow_start = float(self.get_parameter('slowdown_start_cm').value)
-        stop_dist = float(self.get_parameter('stop_distance_cm').value)
-
-        if slow_start <= stop_dist or dist_cm >= slow_start:
-            target = max_speed
-        elif dist_cm <= stop_dist:
-            target = min_speed
-        else:
-            ratio = (dist_cm - stop_dist) / (slow_start - stop_dist)
-            raw = min_speed + ratio * (max_speed - min_speed)
-            target = int(round(raw / 10.0) * 10)
-            target = max(min_speed, min(max_speed, target))
-
-        self._apply_speed(target)
-
     def command_callback(self, message: String):
         command = message.data.strip().lower()
         if not command:
@@ -172,19 +139,10 @@ class WifiBridge(Node):
             new_speed = self._clamp_speed(int(command.split(':', 1)[1]))
             self._base_speed = new_speed
             self._last_applied_speed = new_speed
-        elif command in VALID_COMMANDS:
-            self._current_motion = command
-            if command in ('left', 'right'):
-                turn_speed = int(self.get_parameter('turn_speed').value)
-                desired_speed = self._clamp_speed(max(self._base_speed, turn_speed))
-            elif command in ('forward', 'backward'):
-                desired_speed = self._clamp_speed(self._base_speed)
-            else:
-                desired_speed = None
-
-            if desired_speed is not None and desired_speed != self._last_applied_speed:
-                payload = f'speed:{desired_speed}\n{command}\n'
-                pending_speed = desired_speed
+        elif command in ('forward', 'backward', 'left', 'right'):
+            if self._base_speed != self._last_applied_speed:
+                payload = f'speed:{self._base_speed}\n{command}\n'
+                pending_speed = self._base_speed
 
         if self.send_raw(payload):
             if pending_speed is not None:
@@ -196,7 +154,11 @@ class WifiBridge(Node):
 
     def stop_service(self, request, response):
         _ = request
-        self._current_motion = 'stop'
+        if self.auto_client.service_is_ready():
+            auto_req = SetBool.Request()
+            auto_req.data = False
+            self.auto_client.call_async(auto_req)
+
         if self.send_command('stop'):
             response.success = True
             response.message = 'Comando enviado: STOP'
@@ -234,7 +196,6 @@ class WifiBridge(Node):
             dist_msg = Float32()
             dist_msg.data = dist_val
             self.dist_pub.publish(dist_msg)
-            self._update_adaptive_speed(dist_val)
 
         if obs_flag is not None and obs_flag != self._last_obstacle_flag:
             self._last_obstacle_flag = obs_flag
@@ -252,7 +213,7 @@ class WifiBridge(Node):
 
         try:
             chunk = self.esp32.recv(1024)
-        except socket.timeout:
+        except (BlockingIOError, socket.timeout):
             return
         except OSError as exc:
             self.get_logger().warn(f'Conexion TCP interrumpida: {exc}')

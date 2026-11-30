@@ -8,9 +8,7 @@ from launch_ros.parameter_descriptions import ParameterValue
 def generate_launch_description():
     esp32_ip = LaunchConfiguration('esp32_ip')
     esp32_port = LaunchConfiguration('esp32_port')
-    adaptive_speed = LaunchConfiguration('adaptive_speed')
-    slowdown_start_cm = LaunchConfiguration('slowdown_start_cm')
-    turn_speed = LaunchConfiguration('turn_speed')
+    base_speed = LaunchConfiguration('base_speed')
     obstacle_distance_cm = LaunchConfiguration('obstacle_distance_cm')
     clear_distance_cm = LaunchConfiguration('clear_distance_cm')
     turn_direction = LaunchConfiguration('turn_direction')
@@ -28,19 +26,9 @@ def generate_launch_description():
             description='Puerto TCP del servidor WiFiServer en la ESP32',
         ),
         DeclareLaunchArgument(
-            'adaptive_speed',
-            default_value='true',
-            description='Activar desaceleracion progresiva al acercarse a un obstaculo',
-        ),
-        DeclareLaunchArgument(
-            'slowdown_start_cm',
-            default_value='60.0',
-            description='Distancia (cm) desde donde empieza a reducir velocidad al avanzar',
-        ),
-        DeclareLaunchArgument(
-            'turn_speed',
-            default_value='240',
-            description='Velocidad PWM usada al girar izquierda/derecha (80-255)',
+            'base_speed',
+            default_value='165',
+            description='Velocidad PWM uniforme para las 4 direcciones (80-255)',
         ),
         DeclareLaunchArgument(
             'obstacle_distance_cm',
@@ -70,11 +58,7 @@ def generate_launch_description():
             parameters=[{
                 'esp32_ip': esp32_ip,
                 'esp32_port': ParameterValue(esp32_port, value_type=int),
-                'adaptive_speed': ParameterValue(adaptive_speed, value_type=bool),
-                'slowdown_start_cm': ParameterValue(
-                    slowdown_start_cm, value_type=float
-                ),
-                'turn_speed': ParameterValue(turn_speed, value_type=int),
+                'base_speed': ParameterValue(base_speed, value_type=int),
             }],
         ),
         Node(

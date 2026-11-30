@@ -96,6 +96,7 @@ Cooper-Proyecto-RAS/
 
 - **Ubuntu 24.04** con **ROS 2 Jazzy** (`/opt/ros/jazzy`)
 - **PlatformIO** (extensión de VS Code o CLI `pio`)
+- **Pygame** (`pip install pygame`) para la ventana de control `WASD` en tiempo real *(opcional; si no está instalado usa modo terminal)*
 - Red **Wi-Fi 2.4 GHz** compartida entre el computador y la ESP32
 
 ---
@@ -138,16 +139,21 @@ source install/setup.bash
 ```bash
 ros2 launch cooper_pkg cooper.launch.py esp32_ip:=192.168.0.22 esp32_port:=8080
 ```
-Esto inicia `wifi_bridge` (con `turn_speed:=240` y desaceleración progresiva `adaptive_speed:=true`), `obstacle_avoider` (inicia **desactivado** en estado `IDLE` por seguridad) y `reverse_alarm` (pitido clásico `pip, pip, pip` al retroceder, desactivable con `reverse_alarm:=false`).
+Esto inicia `wifi_bridge` (velocidad PWM uniforme `base_speed:=165` para las 4 direcciones), `obstacle_avoider` (inicia **desactivado** en estado `IDLE` por seguridad) y `reverse_alarm` (pitido clásico `pip, pip, pip` al retroceder, desactivable con `reverse_alarm:=false`).
 
-### 3. Control manual fluido por teclado (`teleop_keyboard`)
+### 3. Control manual y cambio rápido a modo autónomo (`teleop_keyboard`)
 En otra terminal:
 ```bash
 source /opt/ros/jazzy/setup.bash
 source ros2_ws/install/setup.bash
 ros2 run cooper_pkg teleop_keyboard
 ```
-Controles (sin presionar Enter): mantén `w` (`forward`), `s` (`backward`), `a` (`left`) o `d` (`right`) para moverte y suelta para detenerte automáticamente; `Espacio` o `x` (`stop` inmediato), `+`/`-` (subir/bajar velocidad PWM), `q` (salir). Además, `wifi_bridge` reduce progresivamente la velocidad PWM entre `60 cm` y `20 cm` al acercarse a un obstáculo (`adaptive_speed:=true`).
+Se abre una ventana sencilla de `pygame` con respuesta inmediata al presionar y soltar cada tecla:
+- **`W` / `S` / `A` / `D`** (o flechas): avanzar, retroceder y girar a la misma velocidad PWM; al soltar frena al instante.
+- **`M` / `Tab`** (o clic en el botón **`AUTO`**): activa o desactiva el modo de evasión autónoma (`/cooper/autonomous`).
+- **`Espacio` o `X`**: `stop` inmediato (también desactiva el modo autónomo).
+- **`+` / `-`**: sube o baja la velocidad PWM (`80–255`) por igual en todas las direcciones.
+- **`Q` / `Esc`**: detiene el robot y cierra la ventana.
 
 ### 4. Activar / desactivar evasión autónoma y servicios
 En modo automático, `obstacle_avoider` ejecuta una máquina de estados finita no bloqueante: `IDLE` → `FORWARD` → `STOPPING` (pausa breve de protección) → `BACKING_UP` → `TURNING` (alterna giro si detecta una esquina cerrada).
